@@ -51,7 +51,7 @@
           src = ./.;
           # Recomputed when package-lock.json changes; the `flake` CI job fails
           # with the correct value if this is stale.
-          npmDepsHash = "sha256-9ej1qLVWh0ACv33DJXYITwhKRENihfRP/WRdN3cU5Bk=";
+          npmDepsHash = "sha256-83HmxJ8GVId4cowOWK65l7bKjRvOQkz1Iu/bZ6mDneE=";
           dontNpmBuild = true; # the kit has no build step (pure .mjs)
 
           nativeBuildInputs = [ pkgs.makeWrapper ];
