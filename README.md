@@ -49,7 +49,7 @@ Three consumption models:
 
 Runtime deps are declared in `package.json` (only the gates that need them pull
 them: `linkedom`/`@mozilla/readability` for structure-audit; `jsonld`/`n3`/
-`@zazuko/env-node`/`rdf-validate-shacl` for the SHACL runner; `sigstore` for the
+`@zazuko/env-node`/`shacl-engine` for the SHACL runner; `sigstore` for the
 in-process verifier). The Deno semantic runner pins its imports in
 `gates/semantic/deno.json`.
 
@@ -145,7 +145,7 @@ Versioning is owned by [@bounded-systems/mint](https://github.com/bounded-system
    short summary of the change (becomes the changelog line)
    ```
 
-   The `version` CI job (`mint plan`, pinned to a mint SHA) validates every intent
+   The `version` CI job (`mint plan`, pinned to a mint tag) validates every intent
    and previews the next version on each PR; it fails closed on a malformed one.
 
 2. **Cut a release** — on `main`:
