@@ -26,9 +26,14 @@ import { spawnSync } from "node:child_process";
 // ── Pure core (network-free; unit-testable) ──────────────────────────────────
 
 /** Extract the known critical + high count from an `npm audit --json` payload.
- *  Tolerates both the v2 `metadata.vulnerabilities` shape and a missing field. */
+ *  A payload with npm's `error`, or without `metadata.vulnerabilities`, holds no
+ *  count and throws, so the gate fails. */
 export function parseAudit(json) {
-  const v = (json && json.metadata && json.metadata.vulnerabilities) || {};
+  const v = json?.metadata?.vulnerabilities;
+  if (json?.error || !v) {
+    const why = json?.error?.summary || json?.error?.code;
+    throw new Error(`npm audit gave no vulnerability counts${why ? ` (${why})` : ""}`);
+  }
   const critical = v.critical || 0;
   const high = v.high || 0;
   return { critical, high, known: critical + high };
