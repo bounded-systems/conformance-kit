@@ -436,7 +436,12 @@ await test("gates/vuln-gate: parse + evaluate, e2e via npm audit", async () => {
   if (clean.known !== 0 || clean.high !== 0 || clean.critical !== 0) throw new Error("clean audit must total 0 critical/high");
   const dirty = parseAudit({ metadata: { vulnerabilities: { high: 2, critical: 1 } } });
   if (dirty.known !== 3 || dirty.critical !== 1 || dirty.high !== 2) throw new Error(`expected 3 known (1c/2h), got ${dirty.known}`);
-  if (parseAudit({}).known !== 0) throw new Error("missing metadata must parse to 0");
+  // An audit that gave no counts throws; it is never read as 0.
+  for (const failed of [{}, { error: { code: "ENOTFOUND", summary: "registry unreachable" } }, null]) {
+    let threw = false;
+    try { parseAudit(failed); } catch { threw = true; }
+    if (!threw) throw new Error(`an audit without counts (${JSON.stringify(failed)}) must throw`);
+  }
 
   // (b) pure threshold evaluation + the lone evidence envelope.
   const cleanEval = evaluateVulns(clean, 0);
