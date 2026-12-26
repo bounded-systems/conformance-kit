@@ -164,6 +164,7 @@ async function main() {
   if (!pass && process.env.AIR_STRICT !== "0") process.exit(1);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+import { isMain } from "../lib/is-main.mjs";
+if (isMain(import.meta.url, process.argv[1])) {
   main().catch((e) => { console.error("✗ ai-readability-gate: error —", e.stack || e.message); process.exit(1); });
 }

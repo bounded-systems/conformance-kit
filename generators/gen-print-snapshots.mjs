@@ -128,6 +128,7 @@ async function main() {
   console.log(`✓ gen-print-snapshots: ${written.length} printed PDF snapshot(s) via ${cmd0}.`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+import { isMain } from "../lib/is-main.mjs";
+if (isMain(import.meta.url, process.argv[1])) {
   main().catch((e) => { console.error("✗ gen-print-snapshots: error —", e.stack || e.message); process.exit(1); });
 }
