@@ -834,6 +834,29 @@ await test("gates/css-purity: raw dimensions forbidden, tokens + structural unit
     `pure asserted · bad=${raws.length} raw dims (incl. grid-template) · colours+vocab enforced`);
 });
 
+// lib/is-main: the CLI guard every gate and generator bin imports. Pure
+// (realpath injected), starts nothing.
+await test("lib/is-main: symlinked bin + path with a space run; an import does not", async () => {
+  const { isMain } = await import(join(KIT, "lib", "is-main.mjs"));
+  const real = "/kit/gates/vuln-gate.mjs";
+  const links = { "/proj/node_modules/.bin/ck-vuln-gate": real };
+  const viaLinks = (p) => links[p] ?? p;
+  if (!isMain(`file://${real}`, "/proj/node_modules/.bin/ck-vuln-gate", viaLinks)) throw new Error("npm bin symlink must count as main");
+  if (!isMain("file:///my%20kit/gates/vuln-gate.mjs", "/my kit/gates/vuln-gate.mjs", (p) => p)) throw new Error("a path with a space must count as main");
+  if (isMain(`file://${real}`, "/kit/test/run.mjs", viaLinks)) throw new Error("imported by another script must not count as main");
+  if (isMain(`file://${real}`, undefined, viaLinks)) throw new Error("no argv[1] must not count as main");
+  const gone = () => { throw new Error("ENOENT"); };
+  // Unresolvable and naming this command (its own file or a ck-* bin): throw, never pass silently.
+  for (const p of ["/gone/vuln-gate.mjs", "/gone/ck-vuln-gate"]) {
+    let loud = false;
+    try { isMain(`file://${real}`, p, gone); } catch (e) { loud = /cannot resolve the started script/.test(e.message); }
+    if (!loud) throw new Error(`an unresolvable ${p} must throw, never pass silently`);
+  }
+  // Unresolvable and naming something else: an import, so not main, and no throw.
+  if (isMain(`file://${real}`, "/gone/other-script.mjs", gone) !== false) throw new Error("an unresolvable unrelated argv[1] must be not-main, without throwing");
+  ok("lib/is-main: symlinked bin + path with a space run; an import does not");
+});
+
 await rm(work, { recursive: true, force: true });
 console.log(`\n${failed ? "✗" : "✓"} conformance-kit tests: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

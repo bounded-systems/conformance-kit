@@ -158,6 +158,7 @@ async function main() {
   if (report.count) console.log(`  ${sample}${report.count > 30 ? ` … (+${report.count - 30} more)` : ""}  (WARN-only; pass --strict to block)`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+import { isMain } from "../lib/is-main.mjs";
+if (isMain(import.meta.url, process.argv[1])) {
   main().catch((e) => { console.error("✗ jargon-gate: error —", e.stack || e.message); process.exit(1); });
 }
