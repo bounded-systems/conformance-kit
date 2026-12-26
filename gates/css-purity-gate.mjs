@@ -135,6 +135,7 @@ async function main() {
   console.log(`✓ css-purity-gate: ${files.length} file(s) — every enforced value is a token`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+import { isMain } from "../lib/is-main.mjs";
+if (isMain(import.meta.url, process.argv[1])) {
   main().catch((e) => { console.error("✗ css-purity-gate: error —", e.stack || e.message); process.exit(1); });
 }
