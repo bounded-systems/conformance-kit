@@ -526,6 +526,7 @@ async function main() {
   console.log(`  Evidence type: ${report.evidenceType}`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+import { isMain } from "../lib/is-main.mjs";
+if (isMain(import.meta.url, process.argv[1])) {
   main().catch((e) => { console.error("✗ a11y-heuristic-gate: error —", e.stack || e.message); process.exit(1); });
 }

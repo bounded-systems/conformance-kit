@@ -436,7 +436,12 @@ await test("gates/vuln-gate: parse + evaluate, e2e via npm audit", async () => {
   if (clean.known !== 0 || clean.high !== 0 || clean.critical !== 0) throw new Error("clean audit must total 0 critical/high");
   const dirty = parseAudit({ metadata: { vulnerabilities: { high: 2, critical: 1 } } });
   if (dirty.known !== 3 || dirty.critical !== 1 || dirty.high !== 2) throw new Error(`expected 3 known (1c/2h), got ${dirty.known}`);
-  if (parseAudit({}).known !== 0) throw new Error("missing metadata must parse to 0");
+  // An audit that gave no counts throws; it is never read as 0.
+  for (const failed of [{}, { error: { code: "ENOTFOUND", summary: "registry unreachable" } }, null]) {
+    let threw = false;
+    try { parseAudit(failed); } catch { threw = true; }
+    if (!threw) throw new Error(`an audit without counts (${JSON.stringify(failed)}) must throw`);
+  }
 
   // (b) pure threshold evaluation + the lone evidence envelope.
   const cleanEval = evaluateVulns(clean, 0);
@@ -832,6 +837,29 @@ await test("gates/css-purity: raw dimensions forbidden, tokens + structural unit
     throw new Error("colours + unknown-token membership must both flag");
   ok("gates/css-purity: raw dimensions forbidden, tokens + structural units pass",
     `pure asserted · bad=${raws.length} raw dims (incl. grid-template) · colours+vocab enforced`);
+});
+
+// lib/is-main: the CLI guard every gate and generator bin imports. Pure
+// (realpath injected), starts nothing.
+await test("lib/is-main: symlinked bin + path with a space run; an import does not", async () => {
+  const { isMain } = await import(join(KIT, "lib", "is-main.mjs"));
+  const real = "/kit/gates/vuln-gate.mjs";
+  const links = { "/proj/node_modules/.bin/ck-vuln-gate": real };
+  const viaLinks = (p) => links[p] ?? p;
+  if (!isMain(`file://${real}`, "/proj/node_modules/.bin/ck-vuln-gate", viaLinks)) throw new Error("npm bin symlink must count as main");
+  if (!isMain("file:///my%20kit/gates/vuln-gate.mjs", "/my kit/gates/vuln-gate.mjs", (p) => p)) throw new Error("a path with a space must count as main");
+  if (isMain(`file://${real}`, "/kit/test/run.mjs", viaLinks)) throw new Error("imported by another script must not count as main");
+  if (isMain(`file://${real}`, undefined, viaLinks)) throw new Error("no argv[1] must not count as main");
+  const gone = () => { throw new Error("ENOENT"); };
+  // Unresolvable and naming this command (its own file or a ck-* bin): throw, never pass silently.
+  for (const p of ["/gone/vuln-gate.mjs", "/gone/ck-vuln-gate"]) {
+    let loud = false;
+    try { isMain(`file://${real}`, p, gone); } catch (e) { loud = /cannot resolve the started script/.test(e.message); }
+    if (!loud) throw new Error(`an unresolvable ${p} must throw, never pass silently`);
+  }
+  // Unresolvable and naming something else: an import, so not main, and no throw.
+  if (isMain(`file://${real}`, "/gone/other-script.mjs", gone) !== false) throw new Error("an unresolvable unrelated argv[1] must be not-main, without throwing");
+  ok("lib/is-main: symlinked bin + path with a space run; an import does not");
 });
 
 await rm(work, { recursive: true, force: true });

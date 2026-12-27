@@ -666,6 +666,7 @@ async function main() {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+import { isMain } from "../../lib/is-main.mjs";
+if (isMain(import.meta.url, process.argv[1])) {
   main().catch((e) => { console.error("✗ focus-budget-gate: error —", e.stack || e.message); process.exit(1); });
 }
