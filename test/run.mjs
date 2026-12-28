@@ -814,6 +814,19 @@ await test("gates/ai-readability: links + siblings logic, evidence on fixtures",
   if (badr.aiReadability.linksResolve || badr.aiReadability.markdownSiblings) throw new Error("bad fixture must fail links + siblings");
   if (!badr.details.brokenLinks.includes("/ghost.html")) throw new Error("bad fixture should flag the broken link");
 
+  // (c) the CLI exits the same with and without --json; AIR_STRICT=0 only reports.
+  const cli = (fixture, args = [], env = {}) =>
+    spawnSync("node", [join(KIT, "gates", "ai-readability-gate.mjs"), join(FIX, "ai-readability", fixture), ...args],
+      { encoding: "utf8", env: { ...process.env, ...env } });
+  for (const args of [[], ["--json"]]) {
+    const how = args.join(" ") || "text";
+    if (cli("good", args).status !== 0) throw new Error(`good fixture must exit 0 (${how})`);
+    if (cli("bad", args).status !== 1) throw new Error(`bad fixture must exit 1 (${how})`);
+    if (cli("bad", args, { AIR_STRICT: "0" }).status !== 0) throw new Error(`AIR_STRICT=0 must exit 0 (${how})`);
+  }
+  if (JSON.parse(cli("bad", ["--json"]).stdout).aiReadability.linksResolve !== false)
+    throw new Error("--json must still print the whole report when the gate fails");
+
   ok("gates/ai-readability: links + siblings logic, evidence on fixtures",
     `pure logic asserted · good=all-pass · bad: broken=${badr.details.brokenLinks.length}, missing-siblings=${badr.details.missingSiblings.length}`);
 });
