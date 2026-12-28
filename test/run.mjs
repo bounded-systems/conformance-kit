@@ -298,6 +298,17 @@ await test("gates/conformance-report: build + render the conformance projection"
   if (byIdSelf["security.no-critical-vulns"].status !== "met") throw new Error("decoupled vulns must stand alone as met");
   if (selfAttested.conformant !== false) throw new Error("self-attestation alone must NOT yield the compact claim");
 
+  // Core Web Vitals count only field samples: lab numbers alone are not-assessed,
+  // and a lab sample cannot stand in for a missing form factor.
+  const cwvStatus = (mobile, desktop) =>
+    buildConformanceReport({ evidence: { coreWebVitals: [
+      { formFactor: "mobile", percentile: 75, lcpMs: 1800, inpMs: 90, cls: 0.02, source: mobile },
+      { formFactor: "desktop", percentile: 75, lcpMs: 1200, inpMs: 40, cls: 0.01, source: desktop },
+    ] } }).results.find((r) => r.id === "performance.core-web-vitals").status;
+  if (cwvStatus("field", "field") !== "met") throw new Error("field samples within thresholds must be met");
+  if (cwvStatus("lab", "lab") !== "not-assessed") throw new Error("lab samples alone must be not-assessed");
+  if (cwvStatus("field", "lab") !== "unmet") throw new Error("a lab sample must not fill in for desktop field data");
+
   // (d) vulns decoupled from ASVS: an objective vuln count with NO asvs object at
   // all is still assessable on its own.
   const vulnsOnly = buildConformanceReport({ evidence: { vulns: { knownCriticalOrHighVulns: 3 } } });
