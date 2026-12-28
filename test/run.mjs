@@ -465,7 +465,7 @@ await test("gates/vuln-gate: parse + evaluate, e2e via npm audit", async () => {
 
 // 15. html-validator-gate: pure parse/evaluate, then a best-effort e2e via real vnu.
 await test("gates/html-validator-gate: parse + evaluate, e2e on fixtures", async () => {
-  const { parseVnu, evaluateHtml, runHtmlGate } = await import(join(KIT, "gates", "html-validator-gate.mjs"));
+  const { parseVnu, readVnuResult, evaluateHtml, runHtmlGate } =await import(join(KIT, "gates", "html-validator-gate.mjs"));
 
   // (a) pure parse over vnu --format json payloads (errors-only filtering).
   const errs = parseVnu({ messages: [
@@ -475,6 +475,20 @@ await test("gates/html-validator-gate: parse + evaluate, e2e on fixtures", async
   ] });
   if (errs.length !== 2) throw new Error(`expected 2 error messages (info dropped), got ${errs.length}`);
   if (parseVnu('{"messages":[]}').length !== 0) throw new Error("empty payload must parse to 0");
+
+  // A checker that stops without naming an error has not checked the pages.
+  const oneError = '{"messages":[{"type":"error","message":"boom"}]}';
+  if (readVnuResult({ status: 0, signal: null, stderr: "" }).length !== 0) throw new Error("exit 0 with no output is clean");
+  if (readVnuResult({ status: 1, signal: null, stderr: oneError }).length !== 1) throw new Error("exit 1 with a report returns its errors");
+  for (const crashed of [
+    { status: 1, signal: null, stderr: "" },
+    { status: null, signal: "SIGKILL", stderr: "" },
+    { status: 1, signal: null, stderr: '{"messages":[{"type":"non-document-error","message":"unreadable"}]}' },
+  ]) {
+    let threw = false;
+    try { readVnuResult(crashed); } catch { threw = true; }
+    if (!threw) throw new Error(`a crashed checker must fail the gate: ${JSON.stringify(crashed)}`);
+  }
 
   // (b) pure threshold evaluation + the lone evidence envelope.
   const okEval = evaluateHtml([], 0);
