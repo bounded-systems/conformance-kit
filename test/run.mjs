@@ -298,6 +298,15 @@ await test("gates/conformance-report: build + render the conformance projection"
   if (byIdSelf["security.no-critical-vulns"].status !== "met") throw new Error("decoupled vulns must stand alone as met");
   if (selfAttested.conformant !== false) throw new Error("self-attestation alone must NOT yield the compact claim");
 
+  // The compact claim says ASVS Level 2: verified Level 1 evidence never meets it,
+  // even when the project set its own target to 1. A higher target still counts.
+  const asvsStatus = (achievedLevel, targetLevel) =>
+    buildConformanceReport({ evidence: { asvs: { achievedLevel, targetLevel, verifiedBy: "Acme Security Labs" } } })
+      .results.find((r) => r.id === "security.asvs").status;
+  if (asvsStatus(1, 1) !== "unmet") throw new Error("ASVS Level 1 must not meet the Level 2 claim");
+  if (asvsStatus(2, 1) !== "met") throw new Error("ASVS Level 2 meets the claim whatever the target");
+  if (asvsStatus(2, 3) !== "unmet") throw new Error("ASVS Level 2 must not meet a Level 3 target");
+
   // (d) vulns decoupled from ASVS: an objective vuln count with NO asvs object at
   // all is still assessable on its own.
   const vulnsOnly = buildConformanceReport({ evidence: { vulns: { knownCriticalOrHighVulns: 3 } } });
