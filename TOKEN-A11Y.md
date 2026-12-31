@@ -128,6 +128,8 @@ intent, not auto-detectable):
 - **Exceptions** (2.5.8: `inline` / `essential` / `user-agent` / `spacing`) — a target may
   be marked exempt with a `reason`; it is recorded (not failed) and the reason surfaced
   so the claim stays auditable.
+- **Unresolved sizes** — a target with no size, or with a side that does not resolve (a
+  misspelled `{token}`, an unsupported unit) → error, unless the target is exempt.
 
 **Scope:** guards the *token* floor. Only the rendered DOM proves the actual bounding box
 and the spacing-offset exception, so a token-clean result is necessary, not sufficient.
