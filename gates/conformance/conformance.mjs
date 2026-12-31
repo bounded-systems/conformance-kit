@@ -38,6 +38,9 @@ const notAssessed = (detail) => ({ status: "not-assessed", detail });
 /** The OpenSSF Scorecard score at/above which `integrity.scorecard` is `met`. */
 const SCORECARD_THRESHOLD = 7.0;
 
+/** The OWASP ASVS level that COMPACT_CLAIM names. */
+const ASVS_CLAIMED_LEVEL = 2;
+
 // Per-criterion evaluator for external evidence. Returns `not-assessed` when the
 // relevant evidence field is absent; otherwise checks shape/thresholds.
 const EXTERNAL_EVALUATORS = {
@@ -129,7 +132,9 @@ const EXTERNAL_EVALUATORS = {
   "security.asvs": (e) => {
     const v = e.asvs;
     if (!v || v.achievedLevel == null) return notAssessed("no OWASP ASVS attestation supplied");
-    if (v.achievedLevel < v.targetLevel) return unmet(`ASVS Level ${v.achievedLevel} below target L${v.targetLevel}`);
+    // The compact claim names Level 2, so a lower target cannot lower the bar.
+    const requiredLevel = Math.max(v.targetLevel, ASVS_CLAIMED_LEVEL);
+    if (v.achievedLevel < requiredLevel) return unmet(`ASVS Level ${v.achievedLevel} below required L${requiredLevel}`);
     // Level reached — but a self-graded ASVS attestation never gates the claim.
     if (!v.verifiedBy) {
       return notAssessed(`ASVS L${v.achievedLevel} self-attested; independent verification required (set asvs.verifiedBy)`);
