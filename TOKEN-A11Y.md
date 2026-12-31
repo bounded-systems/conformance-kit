@@ -41,6 +41,8 @@ the bar without forking the gates.
 
 The **unified runner** (`token-a11y.mjs`, bin `ck-token-a11y`) drives all members from
 one `token-a11y.json` config over one token map and fails closed if **any** member fails.
+It also fails if the config declares no member, or has a key it does not know (keys that
+start with `$`, such as `$comment`, are ignored).
 
 ---
 
