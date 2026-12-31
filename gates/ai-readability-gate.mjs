@@ -150,6 +150,8 @@ async function main() {
     const { writeFile } = await import("node:fs/promises");
     await writeFile(resolve(process.env.AIR_REPORT), JSON.stringify(res.aiReadability, null, 2) + "\n");
   }
+  const pass = llmsTxtPresent && linksResolve && markdownSiblings;
+  if (!pass && process.env.AIR_STRICT !== "0") process.exitCode = 1;
   if (process.argv.includes("--json")) { console.log(JSON.stringify(res, null, 2)); return; }
 
   console.log(`  ${llmsTxtPresent ? "✓" : "✗"} llms.txt present (${d.llmsPath})`);
@@ -159,9 +161,7 @@ async function main() {
   console.log(`  ${markdownSiblings ? "✓" : "✗"} Markdown siblings (${d.siblingSuffix}) for ${d.pages} page(s)` +
     (d.missingSiblings.length ? ` — missing: ${d.missingSiblings.slice(0, 5).join(", ")}` : ""));
 
-  const pass = llmsTxtPresent && linksResolve && markdownSiblings;
   console.log(`${pass ? "✓" : "✗"} ai-readability-gate: ${pass ? "AI-readable" : "NOT AI-readable"} (semantic.ai-readability)`);
-  if (!pass && process.env.AIR_STRICT !== "0") process.exit(1);
 }
 
 import { isMain } from "../lib/is-main.mjs";

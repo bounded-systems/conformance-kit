@@ -63,9 +63,18 @@ async function walkHtml(dir, base = dir) {
   return out;
 }
 
-/** Run vnu over the given files; returns the error-type messages. vnu writes its
- *  JSON report to stderr and exits non-zero when errors exist, so we read stderr
- *  regardless of exit code. */
+/** Read a finished vnu process. vnu writes its JSON report to stderr and exits
+ *  non-zero when errors exist, so a non-zero exit is normal only when the report
+ *  names an error. Otherwise the check did not finish, and that is not a pass. */
+export function readVnuResult({ status, signal, stderr }) {
+  const errors = parseVnu(stderr);
+  if (status !== 0 && errors.length === 0) {
+    throw new Error(`vnu stopped (${signal ?? `exit ${status}`}) without reporting an error`);
+  }
+  return errors;
+}
+
+/** Run vnu over the given files; returns the error-type messages. */
 export function runVnu(files) {
   const jar = String(require("vnu-jar"));
   const res = spawnSync("java", ["-jar", jar, "--errors-only", "--format", "json", ...files], {
@@ -73,7 +82,7 @@ export function runVnu(files) {
     maxBuffer: 64 * 1024 * 1024,
   });
   if (res.error) throw new Error(`cannot run vnu (${res.error.message}). Is a JRE on PATH?`);
-  return parseVnu(res.stderr || '{"messages":[]}');
+  return readVnuResult(res);
 }
 
 /** Walk → vnu → evaluate → report. Exposed for programmatic use and the kit's test. */

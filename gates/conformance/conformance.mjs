@@ -156,8 +156,9 @@ const EXTERNAL_EVALUATORS = {
       : unmet("origin is not on the HSTS preload list");
   },
   "performance.core-web-vitals": (e) => {
-    const samples = e.coreWebVitals;
-    if (!samples || samples.length === 0) {
+    // Core Web Vitals are defined on real visits, so lab samples never count.
+    const samples = (e.coreWebVitals ?? []).filter((s) => s.source === "field");
+    if (samples.length === 0) {
       return notAssessed("no Core Web Vitals field data supplied");
     }
     const factors = new Set(samples.map((s) => s.formFactor));

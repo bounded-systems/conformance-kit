@@ -308,6 +308,17 @@ await test("gates/conformance-report: build + render the conformance projection"
   if (asvsStatus(2, 1) !== "met") throw new Error("ASVS Level 2 meets the claim whatever the target");
   if (asvsStatus(2, 3) !== "unmet") throw new Error("ASVS Level 2 must not meet a Level 3 target");
 
+  // Core Web Vitals count only field samples: lab numbers alone are not-assessed,
+  // and a lab sample cannot stand in for a missing form factor.
+  const cwvStatus = (mobile, desktop) =>
+    buildConformanceReport({ evidence: { coreWebVitals: [
+      { formFactor: "mobile", percentile: 75, lcpMs: 1800, inpMs: 90, cls: 0.02, source: mobile },
+      { formFactor: "desktop", percentile: 75, lcpMs: 1200, inpMs: 40, cls: 0.01, source: desktop },
+    ] } }).results.find((r) => r.id === "performance.core-web-vitals").status;
+  if (cwvStatus("field", "field") !== "met") throw new Error("field samples within thresholds must be met");
+  if (cwvStatus("lab", "lab") !== "not-assessed") throw new Error("lab samples alone must be not-assessed");
+  if (cwvStatus("field", "lab") !== "unmet") throw new Error("a lab sample must not fill in for desktop field data");
+
   // (d) vulns decoupled from ASVS: an objective vuln count with NO asvs object at
   // all is still assessable on its own.
   const vulnsOnly = buildConformanceReport({ evidence: { vulns: { knownCriticalOrHighVulns: 3 } } });
@@ -475,7 +486,7 @@ await test("gates/vuln-gate: parse + evaluate, e2e via npm audit", async () => {
 
 // 15. html-validator-gate: pure parse/evaluate, then a best-effort e2e via real vnu.
 await test("gates/html-validator-gate: parse + evaluate, e2e on fixtures", async () => {
-  const { parseVnu, evaluateHtml, runHtmlGate } = await import(join(KIT, "gates", "html-validator-gate.mjs"));
+  const { parseVnu, readVnuResult, evaluateHtml, runHtmlGate } =await import(join(KIT, "gates", "html-validator-gate.mjs"));
 
   // (a) pure parse over vnu --format json payloads (errors-only filtering).
   const errs = parseVnu({ messages: [
@@ -485,6 +496,20 @@ await test("gates/html-validator-gate: parse + evaluate, e2e on fixtures", async
   ] });
   if (errs.length !== 2) throw new Error(`expected 2 error messages (info dropped), got ${errs.length}`);
   if (parseVnu('{"messages":[]}').length !== 0) throw new Error("empty payload must parse to 0");
+
+  // A checker that stops without naming an error has not checked the pages.
+  const oneError = '{"messages":[{"type":"error","message":"boom"}]}';
+  if (readVnuResult({ status: 0, signal: null, stderr: "" }).length !== 0) throw new Error("exit 0 with no output is clean");
+  if (readVnuResult({ status: 1, signal: null, stderr: oneError }).length !== 1) throw new Error("exit 1 with a report returns its errors");
+  for (const crashed of [
+    { status: 1, signal: null, stderr: "" },
+    { status: null, signal: "SIGKILL", stderr: "" },
+    { status: 1, signal: null, stderr: '{"messages":[{"type":"non-document-error","message":"unreadable"}]}' },
+  ]) {
+    let threw = false;
+    try { readVnuResult(crashed); } catch { threw = true; }
+    if (!threw) throw new Error(`a crashed checker must fail the gate: ${JSON.stringify(crashed)}`);
+  }
 
   // (b) pure threshold evaluation + the lone evidence envelope.
   const okEval = evaluateHtml([], 0);
@@ -823,6 +848,19 @@ await test("gates/ai-readability: links + siblings logic, evidence on fixtures",
   if (!badr.aiReadability.llmsTxtPresent) throw new Error("bad fixture has llms.txt");
   if (badr.aiReadability.linksResolve || badr.aiReadability.markdownSiblings) throw new Error("bad fixture must fail links + siblings");
   if (!badr.details.brokenLinks.includes("/ghost.html")) throw new Error("bad fixture should flag the broken link");
+
+  // (c) the CLI exits the same with and without --json; AIR_STRICT=0 only reports.
+  const cli = (fixture, args = [], env = {}) =>
+    spawnSync("node", [join(KIT, "gates", "ai-readability-gate.mjs"), join(FIX, "ai-readability", fixture), ...args],
+      { encoding: "utf8", env: { ...process.env, ...env } });
+  for (const args of [[], ["--json"]]) {
+    const how = args.join(" ") || "text";
+    if (cli("good", args).status !== 0) throw new Error(`good fixture must exit 0 (${how})`);
+    if (cli("bad", args).status !== 1) throw new Error(`bad fixture must exit 1 (${how})`);
+    if (cli("bad", args, { AIR_STRICT: "0" }).status !== 0) throw new Error(`AIR_STRICT=0 must exit 0 (${how})`);
+  }
+  if (JSON.parse(cli("bad", ["--json"]).stdout).aiReadability.linksResolve !== false)
+    throw new Error("--json must still print the whole report when the gate fails");
 
   ok("gates/ai-readability: links + siblings logic, evidence on fixtures",
     `pure logic asserted · good=all-pass · bad: broken=${badr.details.brokenLinks.length}, missing-siblings=${badr.details.missingSiblings.length}`);
