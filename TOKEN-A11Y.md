@@ -135,8 +135,9 @@ intent, not auto-detectable):
 
 **Scope:** guards the *token* floor. Only the rendered DOM proves the actual bounding box
 and the spacing-offset exception, so a token-clean result is necessary, not sufficient.
-A design system with **no** target tokens reports `coverage: "none"` (a vacuous pass with
-a gap note) — the honest answer is "not assertable from tokens; declare your control sizes".
+A design system with **no** target tokens declares `"targets": []` and reports
+`coverage: "none"` and `minSizeAA: false` (a vacuous pass with a gap note); a config
+without a `targets` list is an error — the honest answer is "not assertable from tokens; declare your control sizes".
 
 ## 5. Opacity contrast — the cross-cutting guard (`opacity-contrast-gate.mjs`)
 

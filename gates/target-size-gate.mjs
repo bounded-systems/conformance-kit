@@ -57,9 +57,9 @@ export function resolveDimension(ref, tokens = {}) {
   let s = String(ref).trim();
   const m = /^\{(.+)\}$/.exec(s);
   if (m) { if (!(m[1] in tokens)) return null; s = String(tokens[m[1]]).trim(); }
-  const px = /^(-?[0-9]*\.?[0-9]+)\s*px$/.exec(s) || /^(-?[0-9]*\.?[0-9]+)$/.exec(s);
+  const px = /^(-?[0-9]*\.?[0-9]+)\s*px$/i.exec(s) || /^(-?[0-9]*\.?[0-9]+)$/.exec(s);
   if (px) return parseFloat(px[1]);
-  const rem = /^(-?[0-9]*\.?[0-9]+)\s*rem$/.exec(s);
+  const rem = /^(-?[0-9]*\.?[0-9]+)\s*rem$/i.exec(s);
   if (rem) return parseFloat(rem[1]) * 16;
   return null;
 }
@@ -124,14 +124,16 @@ export function evaluateTargets({ targets = [], tokens = {}, thresholds = DEFAUL
     notes,
     coverage: targets.length === 0 ? "none" : "declared",
     // Envelope a future lone `target.min-size` criterion can consume.
-    target: { minSizeAA: errors.length === 0, declared: targets.length },
+    // With no target declared nothing was measured, so it does not claim AA.
+    target: { minSizeAA: targets.length > 0 && errors.length === 0, declared: targets.length },
   };
 }
 
 export async function runTargetSizeGate({ config = {}, thresholds = {} }) {
   const cfg = typeof config === "string" ? JSON.parse(await readFile(config, "utf8")) : config;
+  if (!Array.isArray(cfg.targets)) throw new Error(`config has no "targets" list (keys: ${Object.keys(cfg).join(", ") || "none"}); declare "targets": [] if there are none`);
   return evaluateTargets({
-    targets: cfg.targets || [],
+    targets: cfg.targets,
     tokens: cfg.tokens || {},
     thresholds: { ...DEFAULT_THRESHOLDS, ...(cfg.thresholds || {}), ...thresholds },
   });

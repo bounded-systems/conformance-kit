@@ -751,6 +751,21 @@ await test("gates/target-size-gate: a target whose size does not resolve fails",
   ok("gates/target-size-gate: a target whose size does not resolve fails");
 });
 
+// 21c. target-size-gate: no target measured is not "AA met", and CSS units have no case.
+await test("gates/target-size-gate: no targets never claims AA; units in any case", async () => {
+  const T = await import(join(KIT, "gates", "target-size-gate.mjs"));
+  const wrong = [];
+  const none = await T.runTargetSizeGate({ config: { targets: [] } });
+  if (!none.passed || none.target.minSizeAA !== false) wrong.push("an empty list must pass without claiming minSizeAA");
+  for (const config of [{ target: [{ name: "x", size: "10px" }] }, {}]) {
+    const e = await T.runTargetSizeGate({ config }).then(() => null, (err) => err);
+    if (!/no "targets" list/.test(e?.message)) wrong.push(`must be refused: ${JSON.stringify(config)}`);
+  }
+  if (T.resolveDimension("44PX") !== 44 || T.resolveDimension("{c}", { c: "2.75REM" }) !== 44) wrong.push("44PX and 2.75REM are 44px");
+  if (wrong.length) throw new Error(wrong.join("; "));
+  ok("gates/target-size-gate: no targets never claims AA; units in any case");
+});
+
 // 22. opacity-contrast-gate: source-over compositing + effective contrast, e2e.
 await test("gates/opacity-contrast-gate: composite + effective contrast, e2e on fixtures", async () => {
   const O = await import(join(KIT, "gates", "opacity-contrast-gate.mjs"));
