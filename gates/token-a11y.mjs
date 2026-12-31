@@ -107,7 +107,7 @@ function memberLine(name, m) {
         ? `${s.declared} declared, ${s.undeclared} undeclared, ${s.failingDeclared} failing`
         : `${s.total} pair(s), ${s.failing} failing${m.gated === false ? " (report-only)" : ""}`)
     : name === "typography" ? `${s.styles} style(s), ${s.errors} error(s), ${s.warnings} warn(s)`
-    : name === "targetSize" ? `${s.targets} target(s), ${s.belowAA} below AA${m.coverage === "none" ? " (none declared)" : ""}`
+    : name === "targetSize" ? `${s.targets} target(s), ${s.belowAA} below AA, ${s.unresolved} unresolved${m.coverage === "none" ? " (none declared)" : ""}`
     : name === "opacity" ? `${s.usages} usage(s), ${s.failing} failing`
     : name === "likeness" ? `${s.nearDuplicates} near-dup(s), ${s.categoricalCollapses} collapse(s)`
     : "";
