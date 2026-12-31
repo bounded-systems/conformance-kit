@@ -824,6 +824,20 @@ await test("gates/token-a11y: unified runner across all members, e2e on fixtures
     `good=${good.summary.ran.length} members clean · bad=${bad.summary.failing.length} failing (fail-closed)`);
 });
 
+// 25b. token-a11y: a config that runs nothing, or names a member wrongly, is refused.
+await test("gates/token-a11y: a misspelled member or an empty config is refused", async () => {
+  const { runTokenA11y } = await import(join(KIT, "gates", "token-a11y.mjs"));
+  const targetSize = { targets: [{ name: "x", size: "44px" }] };
+  const noted = await runTokenA11y({ $comment: "a note", targetSize });
+  if (!noted.passed) throw new Error("a $comment key must stay allowed");
+  const accepted = [];
+  for (const config of [{ pallete: "pairings.json" }, { pallete: "pairings.json", targetSize }, { tokens: "tokens.css" }, {}]) {
+    try { await runTokenA11y(config); accepted.push(JSON.stringify(config)); } catch { /* refused, as it should be */ }
+  }
+  if (accepted.length) throw new Error(`must be refused: ${accepted.join(" ")}`);
+  ok("gates/token-a11y: a misspelled member or an empty config is refused");
+});
+
 // N. ai-readability: pure link/sibling logic, then evidence over good + bad fixtures.
 await test("gates/ai-readability: links + siblings logic, evidence on fixtures", async () => {
   const m = await import(join(KIT, "gates", "ai-readability-gate.mjs"));
