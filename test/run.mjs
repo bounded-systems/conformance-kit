@@ -304,6 +304,7 @@ await test("gates/conformance-report: build + render the conformance projection"
     buildConformanceReport({ evidence: { asvs: { achievedLevel, targetLevel, verifiedBy: "Acme Security Labs" } } })
       .results.find((r) => r.id === "security.asvs").status;
   if (asvsStatus(1, 1) !== "unmet") throw new Error("ASVS Level 1 must not meet the Level 2 claim");
+  if (asvsStatus(1) !== "unmet") throw new Error("ASVS Level 1 with no target must not meet the Level 2 claim");
   if (asvsStatus(2, 1) !== "met") throw new Error("ASVS Level 2 meets the claim whatever the target");
   if (asvsStatus(2, 3) !== "unmet") throw new Error("ASVS Level 2 must not meet a Level 3 target");
 
