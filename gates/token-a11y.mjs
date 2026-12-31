@@ -14,7 +14,8 @@
 //
 //   node gates/token-a11y.mjs <token-a11y.json>      # (or $TOKEN_A11Y_CONFIG)
 //
-// CONFIG (every member is OPTIONAL — only declared members run):
+// CONFIG (every member is OPTIONAL — only declared members run; at least one must be
+// declared, and an unknown key is an error unless it starts with `$`):
 //   { "tokens": "brand/tokens/tokens.css",          // default token map (path or map)
 //     "palette":   { "pairings":[…], "categorical":[…], "thresholds":{…} } | "pairings.json",
 //     "pairing":   { "css":["a.css","b.css"], "declared":"pairings.json", "gate":true,
@@ -48,8 +49,14 @@ function rel(base, p) {
 /**
  * Run the suite from a parsed config. `base` is the dir paths resolve against.
  * Returns the aggregate report. Pure-ish (I/O only via the member runners).
+ * Throws on a key it does not know (`$`-prefixed ones are comments) and when no
+ * member is declared: either way something the author meant to check would not run.
  */
 export async function runTokenA11y(config, base = ".") {
+  const unknown = Object.keys(config).filter((k) => k !== "tokens" && !k.startsWith("$") && !MEMBERS.includes(k));
+  if (unknown.length) throw new Error(`unknown config key(s): ${unknown.join(", ")} (known: tokens, ${MEMBERS.join(", ")})`);
+  if (!MEMBERS.some((k) => config[k])) throw new Error(`no member declared, nothing to check (declare at least one of: ${MEMBERS.join(", ")})`);
+
   const tokens = (m) => rel(base, m?.tokens ?? config.tokens);
   const members = {};
   const run = async (name, fn) => { try { members[name] = { ...(await fn()), error: null }; } catch (e) { members[name] = { passed: false, error: String(e.message || e) }; } };
