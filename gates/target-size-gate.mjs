@@ -33,7 +33,8 @@
 //                      "height":"24px", "exception?":"inline", "reason?":"…" } ] }
 //     `width`/`height` (or a single `size` for a square) are a literal px, a `{name}`
 //     ref into `tokens`, or a number. A target with only one dimension is treated as
-//     a square of that side.
+//     a square of that side. A declared side that does not resolve, or no side at all,
+//     is an ERROR unless the target is exempt.
 //   $TARGET_REPORT            path to write the machine-readable JSON report.
 //
 // Thresholds (config ⊕ env), fail closed:
@@ -66,9 +67,13 @@ export function resolveDimension(ref, tokens = {}) {
 /** Evaluate ONE declared target. Pure. */
 export function evaluateTarget(target, tokens = {}, thresholds = DEFAULT_THRESHOLDS) {
   const t = { ...DEFAULT_THRESHOLDS, ...thresholds };
-  const w = resolveDimension(target.width ?? target.size, tokens);
-  const h = resolveDimension(target.height ?? target.size, tokens);
-  const minSide = [w, h].filter((n) => n != null).length ? Math.min(...[w, h].filter((n) => n != null)) : null;
+  const refs = [target.width ?? target.size, target.height ?? target.size];
+  const [w, h] = refs.map((ref) => resolveDimension(ref, tokens));
+  // An ABSENT side means a square of the other; a side that is declared but does not
+  // resolve leaves the target unmeasured.
+  const declared = refs.filter((ref) => ref != null);
+  const unresolved = declared.filter((ref) => resolveDimension(ref, tokens) == null);
+  const minSide = declared.length && !unresolved.length ? Math.min(...[w, h].filter((n) => n != null)) : null;
 
   const exception = target.exception && EXCEPTIONS.has(target.exception) ? target.exception : null;
   const aaPass = minSide == null ? null : minSide + 1e-9 >= t.minPx;
@@ -76,7 +81,8 @@ export function evaluateTarget(target, tokens = {}, thresholds = DEFAULT_THRESHO
 
   const findings = [];
   if (minSide == null) {
-    findings.push({ severity: "warn", sc: "2.5.8", msg: `target "${target.name}" has no resolvable dimension` });
+    const why = unresolved.length ? `: ${[...new Set(unresolved)].join(", ")}` : " (none declared)";
+    findings.push({ severity: exception ? "warn" : "error", sc: "2.5.8", msg: `target "${target.name}" has no resolvable dimension${why}` });
   } else if (!aaPass && !exception) {
     findings.push({ severity: "error", sc: "2.5.8", msg: `${minSide}px < ${t.minPx}px (AA minimum)` });
   } else if (!aaPass && exception) {

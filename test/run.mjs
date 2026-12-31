@@ -733,6 +733,24 @@ await test("gates/target-size-gate: 24px AA floor + AAA + exceptions, e2e on fix
     `2.5.8 floor asserted · e2e: good=clean, bad ${bad.summary.belowAA} below AA, empty=coverage-none`);
 });
 
+// 21b. target-size-gate: a size that does not resolve was never measured, so it cannot pass.
+await test("gates/target-size-gate: a target whose size does not resolve fails", async () => {
+  const T = await import(join(KIT, "gates", "target-size-gate.mjs"));
+  const exempt = T.evaluateTargets({ targets: [{ name: "x", exception: "inline", reason: "inline link" }] });
+  if (!exempt.passed) throw new Error("an exempt target needs no size");
+  const wrong = [];
+  for (const [what, target] of [
+    ["misspelled token", { name: "x", size: "{typo}" }],
+    ["one side misspelled", { name: "x", width: "44px", height: "{typo}" }],
+    ["no size at all", { name: "x" }],
+  ]) {
+    const r = T.evaluateTargets({ targets: [target], tokens: { control: "44px" } });
+    if (r.passed || r.target.minSizeAA || r.summary.unresolved !== 1) wrong.push(what);
+  }
+  if (wrong.length) throw new Error(`must fail as unresolved: ${wrong.join(", ")}`);
+  ok("gates/target-size-gate: a target whose size does not resolve fails");
+});
+
 // 22. opacity-contrast-gate: source-over compositing + effective contrast, e2e.
 await test("gates/opacity-contrast-gate: composite + effective contrast, e2e on fixtures", async () => {
   const O = await import(join(KIT, "gates", "opacity-contrast-gate.mjs"));
