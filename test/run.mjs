@@ -298,6 +298,17 @@ await test("gates/conformance-report: build + render the conformance projection"
   if (byIdSelf["security.no-critical-vulns"].status !== "met") throw new Error("decoupled vulns must stand alone as met");
   if (selfAttested.conformant !== false) throw new Error("self-attestation alone must NOT yield the compact claim");
 
+  // Core Web Vitals count only field samples: lab numbers alone are not-assessed,
+  // and a lab sample cannot stand in for a missing form factor.
+  const cwvStatus = (mobile, desktop) =>
+    buildConformanceReport({ evidence: { coreWebVitals: [
+      { formFactor: "mobile", percentile: 75, lcpMs: 1800, inpMs: 90, cls: 0.02, source: mobile },
+      { formFactor: "desktop", percentile: 75, lcpMs: 1200, inpMs: 40, cls: 0.01, source: desktop },
+    ] } }).results.find((r) => r.id === "performance.core-web-vitals").status;
+  if (cwvStatus("field", "field") !== "met") throw new Error("field samples within thresholds must be met");
+  if (cwvStatus("lab", "lab") !== "not-assessed") throw new Error("lab samples alone must be not-assessed");
+  if (cwvStatus("field", "lab") !== "unmet") throw new Error("a lab sample must not fill in for desktop field data");
+
   // (d) vulns decoupled from ASVS: an objective vuln count with NO asvs object at
   // all is still assessable on its own.
   const vulnsOnly = buildConformanceReport({ evidence: { vulns: { knownCriticalOrHighVulns: 3 } } });
@@ -827,6 +838,19 @@ await test("gates/ai-readability: links + siblings logic, evidence on fixtures",
   if (!badr.aiReadability.llmsTxtPresent) throw new Error("bad fixture has llms.txt");
   if (badr.aiReadability.linksResolve || badr.aiReadability.markdownSiblings) throw new Error("bad fixture must fail links + siblings");
   if (!badr.details.brokenLinks.includes("/ghost.html")) throw new Error("bad fixture should flag the broken link");
+
+  // (c) the CLI exits the same with and without --json; AIR_STRICT=0 only reports.
+  const cli = (fixture, args = [], env = {}) =>
+    spawnSync("node", [join(KIT, "gates", "ai-readability-gate.mjs"), join(FIX, "ai-readability", fixture), ...args],
+      { encoding: "utf8", env: { ...process.env, ...env } });
+  for (const args of [[], ["--json"]]) {
+    const how = args.join(" ") || "text";
+    if (cli("good", args).status !== 0) throw new Error(`good fixture must exit 0 (${how})`);
+    if (cli("bad", args).status !== 1) throw new Error(`bad fixture must exit 1 (${how})`);
+    if (cli("bad", args, { AIR_STRICT: "0" }).status !== 0) throw new Error(`AIR_STRICT=0 must exit 0 (${how})`);
+  }
+  if (JSON.parse(cli("bad", ["--json"]).stdout).aiReadability.linksResolve !== false)
+    throw new Error("--json must still print the whole report when the gate fails");
 
   ok("gates/ai-readability: links + siblings logic, evidence on fixtures",
     `pure logic asserted · good=all-pass · bad: broken=${badr.details.brokenLinks.length}, missing-siblings=${badr.details.missingSiblings.length}`);
